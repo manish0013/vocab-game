@@ -4,7 +4,7 @@ Lightweight browser-based vocabulary game. English is the base language, learner
 
 ## Scope of v1 (prototype)
 
-- Three languages exposed in the picker: **Hindi** (filled, 50 words), **Arabic** (stub), **French** (stub). Only Hindi is `available: true`; others render as "Coming soon".
+- Three languages exposed in the picker: **Hindi** (50 words), **Arabic** (50 words, sourced from Routledge *Frequency Dictionary of Contemporary Arabic Fiction* — top content words, skipping grammar particles), **French** (stub). Hindi and Arabic are `available: true`; French renders as "Coming soon".
 - No backend, no accounts. Progress in `localStorage`, keyed per language (`vocab_game_states_v1_<code>`).
 - Single URL. Mobile-first responsive. No install, no PWA.
 
