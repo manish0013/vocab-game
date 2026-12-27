@@ -98,15 +98,21 @@ export function composeSession(
     });
   }
 
-  // Hard MCQ × 1 — mastered review (chapter first, then prior)
-  const hard: Word[] = [];
-  takeInto(hard, 1, masteredInChapter, used);
-  takeInto(hard, 1, priorMastered, used);
-  takeInto(hard, 1, chapterWords, used);
-  for (const w of hard) {
+  // Reverse-type × 1 — target → English, typed. Prefer mastered (true review),
+  // then near-mastery learning, then any learning or chapter word.
+  const reverseNear = learningInChapter.filter(
+    (w) => (states[w.id]?.streak ?? 0) >= 1,
+  );
+  const reverse: Word[] = [];
+  takeInto(reverse, 1, masteredInChapter, used);
+  takeInto(reverse, 1, priorMastered, used);
+  takeInto(reverse, 1, reverseNear, used);
+  takeInto(reverse, 1, learningInChapter, used);
+  takeInto(reverse, 1, chapterWords, used);
+  for (const w of reverse) {
     slots.push({
       wordIds: [w.id],
-      mode: "hard_mcq",
+      mode: "reverse_type",
       answered: false,
       correctIds: [],
     });
@@ -165,15 +171,15 @@ export function composeReviewSession(
     });
   }
 
-  // Hard MCQ × 1
-  const hard: Word[] = [];
-  takeInto(hard, 1, mastered, used);
-  takeInto(hard, 1, learning, used);
-  takeInto(hard, 1, pool, used);
-  for (const w of hard) {
+  // Reverse-type × 1
+  const reverse: Word[] = [];
+  takeInto(reverse, 1, mastered, used);
+  takeInto(reverse, 1, learning, used);
+  takeInto(reverse, 1, pool, used);
+  for (const w of reverse) {
     slots.push({
       wordIds: [w.id],
-      mode: "hard_mcq",
+      mode: "reverse_type",
       answered: false,
       correctIds: [],
     });

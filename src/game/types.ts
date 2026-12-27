@@ -40,7 +40,7 @@ export interface WordState {
   seen: number;
 }
 
-export type Mode = "matching" | "mcq" | "hard_mcq";
+export type Mode = "matching" | "mcq" | "reverse_type";
 
 export type SessionKind = "normal" | "review";
 

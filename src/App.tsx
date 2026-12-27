@@ -28,6 +28,7 @@ import { SessionRunner } from "./components/SessionRunner";
 import { Results } from "./components/Results";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { ExercisePicker } from "./components/ExercisePicker";
+import { StampBook } from "./components/StampBook";
 
 type ProgressByLang = Record<LangCode, LangProgress>;
 
@@ -35,6 +36,7 @@ type Screen =
   | { kind: "picker" }
   | { kind: "exercise-picker"; code: LangCode }
   | { kind: "home"; code: LangCode; exercise: ExerciseType }
+  | { kind: "stamp-book"; code: LangCode; exercise: ExerciseType }
   | {
       kind: "session";
       code: LangCode;
@@ -97,7 +99,11 @@ export default function App() {
   const activeProgress = activePack ? progressByLang[activePack.code] : null;
 
   const activeExercise: Exercise | null =
-    activePack && screen.kind !== "picker" && screen.kind !== "exercise-picker"
+    activePack &&
+    (screen.kind === "home" ||
+      screen.kind === "stamp-book" ||
+      screen.kind === "session" ||
+      screen.kind === "results")
       ? (getExercise(activePack, screen.exercise) ?? null)
       : null;
   const activeChapter: Chapter | null =
@@ -212,6 +218,25 @@ export default function App() {
       return;
     }
     setScreen({ kind: "exercise-picker", code: activePack.code });
+  }
+
+  function openStampBook() {
+    if (screen.kind === "home" || screen.kind === "stamp-book") {
+      setScreen({
+        kind: "stamp-book",
+        code: screen.code,
+        exercise: screen.exercise,
+      });
+    }
+  }
+
+  function closeStampBook() {
+    if (screen.kind !== "stamp-book") return;
+    setScreen({
+      kind: "home",
+      code: screen.code,
+      exercise: screen.exercise,
+    });
   }
 
   function startSession() {
@@ -370,6 +395,20 @@ export default function App() {
         />
       )}
 
+      {screen.kind === "stamp-book" &&
+        activePack &&
+        activeExercise &&
+        activeProgress && (
+          <StampBook
+            languageName={activePack.name}
+            chapters={activeExercise.chapters}
+            wordStates={activeProgress.wordStates}
+            currentChapterNumber={activeProgress.currentChapter}
+            speechLang={activePack.speech_lang}
+            onBack={closeStampBook}
+          />
+        )}
+
       {(screen.kind === "home" ||
         screen.kind === "session" ||
         screen.kind === "results") &&
@@ -407,6 +446,15 @@ export default function App() {
                 mastered={activeChapterMastered}
                 total={activeChapter.words.length}
               />
+              {screen.kind === "home" && (
+                <button
+                  onClick={openStampBook}
+                  className="mt-3 w-full text-[10px] font-bold text-ink-soft tracking-[0.2em] uppercase hover:text-accent flex items-center justify-center gap-1.5"
+                >
+                  <span>📖 Stamp book</span>
+                  <span className="text-ink-faint">→</span>
+                </button>
+              )}
             </header>
 
             <main className="flex-1 flex flex-col overflow-hidden bg-paper">
@@ -486,6 +534,17 @@ export default function App() {
                     activeExercise.chapters.find(
                       (c) => c.number === screen.chapterNumber,
                     ) ?? activeChapter;
+                  const resultsComplete = isChapterComplete(
+                    resultsChapter,
+                    activeProgress.wordStates,
+                  );
+                  const resultsNext = activeExercise.chapters.find(
+                    (c) => c.number === resultsChapter.number + 1,
+                  );
+                  const reviewReady =
+                    screen.sessionKind === "normal" &&
+                    resultsComplete &&
+                    !!resultsNext;
                   return (
                     <Results
                       correct={screen.correct}
@@ -498,6 +557,8 @@ export default function App() {
                       chapterTotal={resultsChapter.words.length}
                       sessionKind={screen.sessionKind}
                       unlockedChapter={screen.unlockedChapter}
+                      reviewReady={reviewReady}
+                      nextChapterNumber={resultsNext?.number}
                       onPrimary={handleResultsPrimary}
                       onHome={goPicker}
                     />

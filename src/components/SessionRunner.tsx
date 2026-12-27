@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Session, Word, WordId } from "../game/types";
 import { MCQ } from "./MCQ";
 import { Matching } from "./Matching";
+import { ReverseType } from "./ReverseType";
 
 interface Props {
   session: Session;
@@ -66,13 +67,24 @@ export function SessionRunner({
 
   const target = wordsById.get(slot.wordIds[0]);
   if (!target) return null;
-  const optionCount = slot.mode === "hard_mcq" ? 8 : 4;
+
+  if (slot.mode === "reverse_type") {
+    return (
+      <ReverseType
+        key={`slot-${index}`}
+        target={target}
+        speechLang={speechLang}
+        onComplete={handleMcqComplete}
+      />
+    );
+  }
+
   return (
     <MCQ
       key={`slot-${index}`}
       target={target}
       allWords={words}
-      optionCount={optionCount}
+      optionCount={4}
       speechLang={speechLang}
       onComplete={handleMcqComplete}
     />
