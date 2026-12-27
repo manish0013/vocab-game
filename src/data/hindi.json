@@ -1,0 +1,67 @@
+{
+  "code": "hi",
+  "name": "Hindi",
+  "native_name": "हिन्दी",
+  "speech_lang": "hi-IN",
+  "direction": "ltr",
+  "available": true,
+  "words": [
+    { "id": "w001", "en": "one", "target": "एक", "romanized": "ek" },
+    { "id": "w002", "en": "two", "target": "दो", "romanized": "do" },
+    { "id": "w003", "en": "three", "target": "तीन", "romanized": "teen" },
+    { "id": "w004", "en": "five", "target": "पाँच", "romanized": "paanch" },
+    { "id": "w005", "en": "ten", "target": "दस", "romanized": "das" },
+
+    { "id": "w006", "en": "red", "target": "लाल", "romanized": "laal" },
+    { "id": "w007", "en": "blue", "target": "नीला", "romanized": "neela" },
+    { "id": "w008", "en": "green", "target": "हरा", "romanized": "hara" },
+    { "id": "w009", "en": "black", "target": "काला", "romanized": "kaala" },
+    { "id": "w010", "en": "white", "target": "सफ़ेद", "romanized": "safed" },
+
+    { "id": "w011", "en": "mother", "target": "माँ", "romanized": "maa" },
+    { "id": "w012", "en": "father", "target": "पिता", "romanized": "pita" },
+    { "id": "w013", "en": "brother", "target": "भाई", "romanized": "bhai" },
+    { "id": "w014", "en": "sister", "target": "बहन", "romanized": "behen" },
+    { "id": "w015", "en": "friend", "target": "दोस्त", "romanized": "dost" },
+
+    { "id": "w016", "en": "water", "target": "पानी", "romanized": "paani" },
+    { "id": "w017", "en": "food", "target": "खाना", "romanized": "khaana" },
+    { "id": "w018", "en": "milk", "target": "दूध", "romanized": "doodh" },
+    { "id": "w019", "en": "book", "target": "किताब", "romanized": "kitaab" },
+    { "id": "w020", "en": "house", "target": "घर", "romanized": "ghar" },
+    { "id": "w021", "en": "car", "target": "गाड़ी", "romanized": "gaadi" },
+    { "id": "w022", "en": "door", "target": "दरवाज़ा", "romanized": "darwaza" },
+    { "id": "w023", "en": "road", "target": "सड़क", "romanized": "sadak" },
+    { "id": "w024", "en": "school", "target": "स्कूल", "romanized": "school" },
+    { "id": "w025", "en": "money", "target": "पैसा", "romanized": "paisa" },
+    { "id": "w026", "en": "day", "target": "दिन", "romanized": "din" },
+    { "id": "w027", "en": "night", "target": "रात", "romanized": "raat" },
+    { "id": "w028", "en": "sun", "target": "सूरज", "romanized": "sooraj" },
+    { "id": "w029", "en": "moon", "target": "चाँद", "romanized": "chaand" },
+    { "id": "w030", "en": "tree", "target": "पेड़", "romanized": "ped" },
+
+    { "id": "w031", "en": "I", "target": "मैं", "romanized": "main" },
+    { "id": "w032", "en": "you", "target": "तुम", "romanized": "tum" },
+    { "id": "w033", "en": "we", "target": "हम", "romanized": "hum" },
+
+    { "id": "w034", "en": "to go", "target": "जाना", "romanized": "jaana" },
+    { "id": "w035", "en": "to come", "target": "आना", "romanized": "aana" },
+    { "id": "w036", "en": "to drink", "target": "पीना", "romanized": "peena" },
+    { "id": "w037", "en": "to see", "target": "देखना", "romanized": "dekhna" },
+    { "id": "w038", "en": "to speak", "target": "बोलना", "romanized": "bolna" },
+    { "id": "w039", "en": "to read", "target": "पढ़ना", "romanized": "padhna" },
+    { "id": "w040", "en": "to sleep", "target": "सोना", "romanized": "sona" },
+
+    { "id": "w041", "en": "good", "target": "अच्छा", "romanized": "achha" },
+    { "id": "w042", "en": "bad", "target": "बुरा", "romanized": "bura" },
+    { "id": "w043", "en": "big", "target": "बड़ा", "romanized": "bada" },
+    { "id": "w044", "en": "small", "target": "छोटा", "romanized": "chhota" },
+    { "id": "w045", "en": "hot", "target": "गरम", "romanized": "garam" },
+    { "id": "w046", "en": "new", "target": "नया", "romanized": "naya" },
+
+    { "id": "w047", "en": "yes", "target": "हाँ", "romanized": "haan" },
+    { "id": "w048", "en": "no", "target": "नहीं", "romanized": "nahi" },
+    { "id": "w049", "en": "hello", "target": "नमस्ते", "romanized": "namaste" },
+    { "id": "w050", "en": "thank you", "target": "धन्यवाद", "romanized": "dhanyavaad" }
+  ]
+}

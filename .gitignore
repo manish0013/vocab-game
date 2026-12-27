@@ -1,0 +1,15 @@
+node_modules
+dist
+.DS_Store
+*.local
+.env*
+*.log
+
+# editor + tool state
+.claude
+.vscode
+.idea
+.vercel
+
+# build cache
+*.tsbuildinfo

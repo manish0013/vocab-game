@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #f5ecd7;
+  --color-paper: #ffffff;
+  --color-ink: #1a1812;
+  --color-ink-soft: #7a6e5d;
+  --color-ink-faint: #c8bda9;
+  --color-accent: #c0441e;
+  --color-accent-soft: #f2d9c8;
+  --color-correct: #3d6b3d;
+  --color-correct-soft: #dbe6ce;
+  --color-wrong: #9c3a2a;
+  --color-wrong-soft: #f2d9d3;
+
+  --font-mono:
+    "Space Mono", "Noto Sans Devanagari", "Noto Naskh Arabic", ui-monospace,
+    "SFMono-Regular", monospace;
+  --font-sans:
+    "Space Mono", "Noto Sans Devanagari", "Noto Naskh Arabic", ui-monospace,
+    "SFMono-Regular", monospace;
+}
+
+:root {
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  overscroll-behavior: none;
+  font-family: var(--font-mono);
+}
+
+button {
+  font-family: inherit;
+}
