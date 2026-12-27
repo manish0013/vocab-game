@@ -339,8 +339,8 @@
             { "id": "ar294", "en": "thirsty", "target": "عَطْشَان", "romanized": "atshaan" },
             { "id": "ar295", "en": "full", "target": "شَبْعَان", "romanized": "shab'aan" },
             { "id": "ar296", "en": "fresh", "target": "طَازَج", "romanized": "taazaj" },
-            { "id": "ar297", "en": "cold dish", "target": "بَارِد", "romanized": "baarid" },
-            { "id": "ar298", "en": "hot dish", "target": "سَاخِن", "romanized": "saakhin" },
+            { "id": "ar297", "en": "cold", "target": "بَارِد", "romanized": "baarid" },
+            { "id": "ar298", "en": "hot", "target": "سَاخِن", "romanized": "saakhin" },
             { "id": "ar299", "en": "flour", "target": "طَحِين", "romanized": "tahiin" },
             { "id": "ar300", "en": "dough", "target": "عَجِين", "romanized": "ajiin" }
           ]
@@ -976,8 +976,8 @@
             { "id": "ar859", "en": "light weight", "target": "خَفِيف", "romanized": "khafiif" },
             { "id": "ar860", "en": "fast", "target": "سَرِيع", "romanized": "sarii'" },
             { "id": "ar861", "en": "slow", "target": "بَطِيء", "romanized": "batii'" },
-            { "id": "ar862", "en": "hot weather", "target": "حَارّ جِدًا", "romanized": "haarr jiddan" },
-            { "id": "ar863", "en": "cold weather", "target": "بَارِد جِدًا", "romanized": "baarid jiddan" },
+            { "id": "ar862", "en": "expensive", "target": "غَالِي", "romanized": "ghaali" },
+            { "id": "ar863", "en": "cheap", "target": "رَخِيص", "romanized": "rakhiis" },
             { "id": "ar864", "en": "warm", "target": "دَافِئ", "romanized": "daafi'" },
             { "id": "ar865", "en": "cool", "target": "مُنْعِش", "romanized": "mun'ish" },
             { "id": "ar866", "en": "dry", "target": "جَافّ", "romanized": "jaaff" },
