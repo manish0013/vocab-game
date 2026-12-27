@@ -1,11 +1,24 @@
 export type WordId = string;
 export type LangCode = string;
 
+export type ExerciseType = "vocabulary" | "grammar" | "reading";
+
 export interface Word {
   id: WordId;
   en: string;
   target: string;
   romanized: string;
+}
+
+export interface Chapter {
+  id: string;
+  number: number;
+  words: Word[];
+}
+
+export interface Exercise {
+  type: ExerciseType;
+  chapters: Chapter[];
 }
 
 export interface LanguagePack {
@@ -15,7 +28,7 @@ export interface LanguagePack {
   speech_lang: string;
   direction?: "ltr" | "rtl";
   available: boolean;
-  words: Word[];
+  exercises: Exercise[];
 }
 
 export type Status = "new" | "learning" | "mastered";
@@ -29,6 +42,8 @@ export interface WordState {
 
 export type Mode = "matching" | "mcq" | "hard_mcq";
 
+export type SessionKind = "normal" | "review";
+
 export interface SessionSlot {
   wordIds: WordId[];
   mode: Mode;
@@ -37,9 +52,16 @@ export interface SessionSlot {
 }
 
 export interface Session {
+  kind: SessionKind;
+  chapterNumber: number;
   slots: SessionSlot[];
   currentIndex: number;
   startedAt: number;
 }
 
 export type WordStates = Record<WordId, WordState>;
+
+export interface LangProgress {
+  wordStates: WordStates;
+  currentChapter: number;
+}

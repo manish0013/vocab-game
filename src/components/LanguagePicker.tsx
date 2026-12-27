@@ -5,8 +5,10 @@ export interface LanguageCardData {
   name: string;
   native_name: string;
   available: boolean;
-  mastered: number;
-  total: number;
+  currentChapter: number;
+  totalChapters: number;
+  chapterMastered: number;
+  chapterTotal: number;
 }
 
 interface Props {
@@ -30,7 +32,7 @@ export function LanguagePicker({
             Vocab
           </span>
           <span className="text-[10px] text-ink-soft tracking-[0.2em] uppercase">
-            v0.1
+            v0.2
           </span>
         </div>
         <div className="text-[10px] font-bold tracking-[0.2em] text-ink-soft uppercase mb-1">
@@ -65,7 +67,10 @@ function LanguageCard({
   card: LanguageCardData;
   onPick: (code: LangCode) => void;
 }) {
-  const pct = card.total > 0 ? (card.mastered / card.total) * 100 : 0;
+  const pct =
+    card.chapterTotal > 0
+      ? (card.chapterMastered / card.chapterTotal) * 100
+      : 0;
   const base = "block w-full border-2 p-5 text-left transition-all";
   const cls = card.available
     ? `${base} border-ink bg-paper shadow-[3px_3px_0_0_var(--color-ink)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none`
@@ -102,9 +107,12 @@ function LanguageCard({
       {card.available && (
         <>
           <div className="flex items-center justify-between text-[10px] font-bold tracking-[0.2em] text-ink-soft mb-1.5 uppercase">
-            <span>Mastered</span>
+            <span>
+              Chapter {card.currentChapter}
+              {card.totalChapters > 0 ? ` of ${card.totalChapters}` : ""}
+            </span>
             <span className="tabular-nums">
-              {card.mastered} / {card.total}
+              {card.chapterMastered} / {card.chapterTotal}
             </span>
           </div>
           <div className="h-2 w-full border-2 border-ink bg-paper overflow-hidden">
