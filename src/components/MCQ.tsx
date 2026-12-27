@@ -62,11 +62,7 @@ export function MCQ({
           {target.en}
         </div>
         {answered && (
-          <div className="mt-6 text-sm text-ink-soft tracking-wide">
-            <span className="font-bold text-ink">{target.target}</span>
-            <span className="mx-2 text-ink-faint">·</span>
-            <span>{target.romanized}</span>
-          </div>
+          <div className="mt-6 text-2xl font-bold text-ink">{target.target}</div>
         )}
       </div>
 
@@ -86,11 +82,8 @@ export function MCQ({
               disabled={answered}
               className={optionCls(state)}
             >
-              <div className="text-2xl sm:text-3xl font-bold leading-tight">
+              <div className="text-3xl sm:text-4xl font-bold leading-tight">
                 {opt.target}
-              </div>
-              <div className="text-[11px] text-ink-soft mt-1 tracking-wide">
-                {opt.romanized}
               </div>
             </button>
           );

@@ -122,11 +122,8 @@ export function Matching({ words, speechLang, onComplete }: Props) {
                 disabled={matched.has(hi.id)}
                 className={cardCls(stateFor(hi.id, "hi"))}
               >
-                <span className="text-xl font-bold leading-tight">
+                <span className="text-2xl font-bold leading-tight">
                   {hi.target}
-                </span>
-                <span className="text-[11px] text-ink-soft mt-1 tracking-wide">
-                  {hi.romanized}
                 </span>
               </button>
             </Fragment>
