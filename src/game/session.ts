@@ -60,15 +60,19 @@ export function composeSession(words: Word[], states: WordStates): Session {
     });
   }
 
-  // --- MCQ: 4 learning words with streak < 2 ---
-  const mcqSoft = learningPool.filter(
-    (w) => (states[w.id]?.streak ?? 0) < 2,
+  // --- MCQ x5: learning, prioritize near-mastery (streak >= 1) ---
+  // One more correct answer on these graduates them to mastered.
+  const nearMastery = learningPool.filter(
+    (w) => (states[w.id]?.streak ?? 0) >= 1,
+  );
+  const freshLearning = learningPool.filter(
+    (w) => (states[w.id]?.streak ?? 0) === 0,
   );
   const mcq: Word[] = [];
-  takeInto(mcq, 4, mcqSoft, used);
-  takeInto(mcq, 4, learningPool, used);
-  takeInto(mcq, 4, newPool, used);
-  takeInto(mcq, 4, words, used);
+  takeInto(mcq, 5, nearMastery, used);
+  takeInto(mcq, 5, freshLearning, used);
+  takeInto(mcq, 5, newPool, used);
+  takeInto(mcq, 5, words, used);
   for (const w of mcq) {
     slots.push({
       wordIds: [w.id],
@@ -78,32 +82,16 @@ export function composeSession(words: Word[], states: WordStates): Session {
     });
   }
 
-  // --- Hard MCQ: 1 learning word with streak >= 2 ---
-  const hardCandidates = learningPool.filter(
-    (w) => (states[w.id]?.streak ?? 0) >= 2,
-  );
+  // --- Hard MCQ x1: mastered review (8 options keeps retention sharp).
+  // Backfill with a learning word if nothing is mastered yet.
   const hard: Word[] = [];
-  takeInto(hard, 1, hardCandidates, used);
+  takeInto(hard, 1, masteredPool, used);
   takeInto(hard, 1, learningPool, used);
   takeInto(hard, 1, words, used);
   for (const w of hard) {
     slots.push({
       wordIds: [w.id],
       mode: "hard_mcq",
-      answered: false,
-      correctIds: [],
-    });
-  }
-
-  // --- Review: 1 mastered word (MCQ format) ---
-  const review: Word[] = [];
-  takeInto(review, 1, masteredPool, used);
-  takeInto(review, 1, learningPool, used);
-  takeInto(review, 1, words, used);
-  for (const w of review) {
-    slots.push({
-      wordIds: [w.id],
-      mode: "mcq",
       answered: false,
       correctIds: [],
     });

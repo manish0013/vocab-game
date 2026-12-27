@@ -2,7 +2,7 @@ import type { Word, WordState, WordStates, LangCode } from "./types";
 
 const STORAGE_PREFIX = "vocab_game_states_v1_";
 const LEGACY_SINGLE_KEY = "vocab_game_states_v1";
-const MASTERY_STREAK = 3;
+const MASTERY_STREAK = 2;
 
 function keyFor(langCode: LangCode): string {
   return STORAGE_PREFIX + langCode;

@@ -29,18 +29,17 @@ Each word has a status + streak counter, persisted in `localStorage`:
 
 - `new` → unseen
 - `learning` → seen at least once
-- `mastered` → 3 correct answers in a row
+- `mastered` → **2 correct answers in a row** (tuned down from 3 for faster progression)
 
 Transitions:
-- Correct answer: streak++, if streak >= 3 → `mastered`, else if `new` → `learning`
-- Wrong answer: streak = 0, if `mastered` → back to `learning`
+- Correct answer: streak++, if streak >= 2 → `mastered`, else if `new` → `learning`
+- Wrong answer: streak = 0, if `mastered` → back to `learning`, if `new` → `learning`
 
 ## Session composition (10 words / 7 slots)
 
 - **1 matching slot** = 4 words (prefer `new`, backfill with `learning`)
-- **4 MCQ slots** = 4 `learning` words (streak < 2)
-- **1 hard MCQ slot** = 1 `learning` word with streak >= 2 (backfill with any unused)
-- **1 review slot** = 1 `mastered` word (backfill with any unused)
+- **5 MCQ slots** = 5 `learning` words, prioritized by streak (streak=1 picked before streak=0 so near-mastered words graduate fast)
+- **1 hard MCQ slot** = 1 `mastered` word reviewed with 8 options (backfill with any `learning` or unused if no mastered exists yet)
 
 Mastery bar at top shows `mastered_count / total_words`. No session bar.
 
