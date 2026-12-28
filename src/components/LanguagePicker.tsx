@@ -16,6 +16,7 @@ interface Props {
   totalMastered: number;
   totalWords: number;
   onPick: (code: LangCode) => void;
+  onOpenBackup: () => void;
 }
 
 export function LanguagePicker({
@@ -23,6 +24,7 @@ export function LanguagePicker({
   totalMastered,
   totalWords,
   onPick,
+  onOpenBackup,
 }: Props) {
   return (
     <div className="flex flex-col h-full">
@@ -55,6 +57,12 @@ export function LanguagePicker({
         {cards.map((c) => (
           <LanguageCard key={c.code} card={c} onPick={onPick} />
         ))}
+        <button
+          onClick={onOpenBackup}
+          className="mt-4 text-[10px] font-bold text-ink-soft tracking-[0.2em] uppercase hover:text-accent self-center"
+        >
+          📁 Backup &amp; restore
+        </button>
       </main>
     </div>
   );

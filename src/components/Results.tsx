@@ -1,5 +1,6 @@
-import type { SessionKind } from "../game/types";
+import type { SessionKind, Word } from "../game/types";
 import { StampAnimation } from "./StampAnimation";
+import { speak } from "../game/audio";
 
 interface Props {
   correct: number;
@@ -8,9 +9,12 @@ interface Props {
   chapterMastered: number;
   chapterTotal: number;
   sessionKind: SessionKind;
+  reviewPassed?: boolean;
   unlockedChapter?: number;
   reviewReady?: boolean;
   nextChapterNumber?: number;
+  missedWords?: Word[];
+  speechLang?: string;
   onPrimary: () => void;
   onHome: () => void;
 }
@@ -22,9 +26,12 @@ export function Results({
   chapterMastered,
   chapterTotal,
   sessionKind,
+  reviewPassed,
   unlockedChapter,
   reviewReady,
   nextChapterNumber,
+  missedWords,
+  speechLang,
   onPrimary,
   onHome,
 }: Props) {
@@ -34,10 +41,18 @@ export function Results({
 
   const isReview = sessionKind === "review";
   const unlocked = typeof unlockedChapter === "number";
-  const showStamp = isReview && unlocked;
+  const reviewFailed = isReview && reviewPassed === false;
+  const showStamp = isReview && reviewPassed && unlocked;
+
+  let heading: string;
+  if (reviewFailed) heading = "── Review not passed ──";
+  else if (isReview) heading = "── Review complete ──";
+  else heading = "── Session complete ──";
 
   let primaryLabel: string;
-  if (isReview && unlocked) {
+  if (reviewFailed) {
+    primaryLabel = "Try review again";
+  } else if (isReview && unlocked) {
     primaryLabel = `Open Chapter ${unlockedChapter} →`;
   } else if (isReview) {
     primaryLabel = "Back to home";
@@ -49,20 +64,57 @@ export function Results({
     primaryLabel = "Another round →";
   }
 
+  const missedList = missedWords ?? [];
+
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-8">
       <div className="text-[11px] font-bold tracking-[0.2em] text-ink-soft uppercase mb-3">
-        {isReview ? "── Review complete ──" : "── Session complete ──"}
+        {heading}
       </div>
 
-      <div className="text-7xl font-bold text-ink mb-1 tabular-nums tracking-tight">
+      <div
+        className={`text-7xl font-bold mb-1 tabular-nums tracking-tight ${
+          reviewFailed ? "text-wrong" : "text-ink"
+        }`}
+      >
         {correct}
         <span className="text-ink-faint">/{total}</span>
       </div>
-      <div className="text-ink-soft tracking-wider mb-6">{pct}% correct</div>
+      <div className="text-ink-soft tracking-wider mb-6">
+        {pct}% correct{reviewFailed ? " · need 80%" : ""}
+      </div>
 
       {showStamp && unlockedChapter !== undefined && (
         <StampAnimation chapterNumber={unlockedChapter} />
+      )}
+
+      {reviewFailed && missedList.length > 0 && (
+        <div className="w-full max-w-sm mb-6">
+          <div className="text-[10px] font-bold tracking-[0.2em] text-ink-soft uppercase mb-2">
+            You missed {missedList.length} · retry starts here
+          </div>
+          <div className="flex flex-col gap-2">
+            {missedList.map((w) => (
+              <button
+                key={w.id}
+                onClick={() =>
+                  speechLang && speak(w.target, speechLang, w.romanized)
+                }
+                className="flex items-center justify-between border-2 border-wrong bg-wrong-soft p-2.5 px-3 text-left transition-all"
+              >
+                <span className="text-sm font-bold text-wrong truncate">
+                  {w.en}
+                </span>
+                <span
+                  className="text-base font-bold text-wrong ml-3 shrink-0"
+                  dir="auto"
+                >
+                  {w.target}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {reviewReady && !isReview && (
@@ -77,25 +129,28 @@ export function Results({
         </div>
       )}
 
-      <div className="w-full max-w-sm mb-10">
-        <div className="flex items-center justify-between text-[10px] font-bold tracking-[0.2em] text-ink-soft mb-1.5 uppercase">
-          <span>Chapter {chapterNumber}</span>
-          <span className="tabular-nums">
-            {chapterMastered} / {chapterTotal}
-          </span>
+      {!reviewFailed && (
+        <div className="w-full max-w-sm mb-10">
+          <div className="flex items-center justify-between text-[10px] font-bold tracking-[0.2em] text-ink-soft mb-1.5 uppercase">
+            <span>Chapter {chapterNumber}</span>
+            <span className="tabular-nums">
+              {chapterMastered} / {chapterTotal}
+            </span>
+          </div>
+          <div className="h-3 w-full border-2 border-ink bg-paper overflow-hidden">
+            <div
+              className="h-full bg-accent transition-all duration-1000"
+              style={{ width: `${chapterPct}%` }}
+            />
+          </div>
         </div>
-        <div className="h-3 w-full border-2 border-ink bg-paper overflow-hidden">
-          <div
-            className="h-full bg-accent transition-all duration-1000"
-            style={{ width: `${chapterPct}%` }}
-          />
-        </div>
-      </div>
+      )}
 
       <div className="w-full max-w-sm flex flex-col gap-3">
         <button
           onClick={onPrimary}
-          className="w-full py-4 border-2 border-ink bg-accent text-paper font-bold tracking-[0.2em] uppercase shadow-[3px_3px_0_0_var(--color-ink)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-all"
+          className={`w-full py-4 border-2 border-ink font-bold tracking-[0.2em] uppercase shadow-[3px_3px_0_0_var(--color-ink)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-all
+            ${reviewFailed ? "bg-wrong text-paper" : "bg-accent text-paper"}`}
         >
           {primaryLabel}
         </button>

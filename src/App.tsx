@@ -7,6 +7,7 @@ import type {
   LanguagePack,
   LangProgress,
   Session,
+  Word,
   WordId,
   WordStates,
 } from "./game/types";
@@ -24,16 +25,21 @@ import {
 import { composeSession, composeReviewSession } from "./game/session";
 import { primeVoices } from "./game/audio";
 import { MasteryBar } from "./components/MasteryBar";
+import { VerticalMasteryBar } from "./components/VerticalMasteryBar";
 import { SessionRunner } from "./components/SessionRunner";
 import { Results } from "./components/Results";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { ExercisePicker } from "./components/ExercisePicker";
 import { StampBook } from "./components/StampBook";
+import { BackupRestore } from "./components/BackupRestore";
 
 type ProgressByLang = Record<LangCode, LangProgress>;
 
+const REVIEW_PASS_RATIO = 0.8;
+
 type Screen =
   | { kind: "picker" }
+  | { kind: "backup-restore" }
   | { kind: "exercise-picker"; code: LangCode }
   | { kind: "home"; code: LangCode; exercise: ExerciseType }
   | { kind: "stamp-book"; code: LangCode; exercise: ExerciseType }
@@ -44,6 +50,7 @@ type Screen =
       session: Session;
       correct: number;
       total: number;
+      missedWordIds: WordId[];
     }
   | {
       kind: "results";
@@ -53,7 +60,9 @@ type Screen =
       chapterNumber: number;
       correct: number;
       total: number;
+      reviewPassed?: boolean;
       unlockedChapter?: number;
+      missedWordIds?: WordId[];
     };
 
 function getExercise(
@@ -71,8 +80,6 @@ function initialProgress(): ProgressByLang {
   const out: ProgressByLang = {};
   for (const pack of LANGUAGES) {
     if (pack.available) {
-      // Progress key is language-level for now (vocabulary is the only active
-      // exercise). When Grammar/Reading add words, split keys per exercise.
       out[pack.code] = loadProgress(allChaptersInPack(pack), pack.code);
     }
   }
@@ -95,7 +102,11 @@ export default function App() {
   }, [progressByLang]);
 
   const activePack: LanguagePack | null =
-    screen.kind !== "picker" ? (getLanguage(screen.code) ?? null) : null;
+    screen.kind !== "picker" &&
+    screen.kind !== "backup-restore" &&
+    "code" in screen
+      ? (getLanguage(screen.code) ?? null)
+      : null;
   const activeProgress = activePack ? progressByLang[activePack.code] : null;
 
   const activeExercise: Exercise | null =
@@ -128,9 +139,15 @@ export default function App() {
         ) ?? null)
       : null;
 
-  // Distractor + audio pool: every word in every chapter of the active exercise
-  // up to (and including) the active chapter. Avoids leaking future-chapter
-  // words into MCQ options.
+  // Overall numbers across the whole exercise (all chapters).
+  const overallMastered =
+    activeExercise && activeProgress
+      ? totalMastered(activeExercise.chapters, activeProgress.wordStates)
+      : 0;
+  const overallTotal = activeExercise
+    ? totalWordCount(activeExercise.chapters)
+    : 0;
+
   const playableWords = useMemo(() => {
     if (!activeExercise || !activeChapter) return [];
     return activeExercise.chapters
@@ -148,8 +165,6 @@ export default function App() {
         totalMasteredAll += totalMastered(packChapters, progress.wordStates);
         totalWords += totalWordCount(packChapters);
       }
-      // For the picker card, show vocabulary chapter progress (that's the
-      // headline exercise for now).
       const vocab = getExercise(pack, "vocabulary");
       const curChapter =
         progress && vocab
@@ -190,10 +205,9 @@ export default function App() {
         available,
         currentChapter: activeProgress.currentChapter,
         totalChapters: chapters.length,
-        chapterMastered:
-          curChapter
-            ? chapterMasteredCount(curChapter, activeProgress.wordStates)
-            : 0,
+        chapterMastered: curChapter
+          ? chapterMasteredCount(curChapter, activeProgress.wordStates)
+          : 0,
         chapterTotal: curChapter?.words.length ?? 0,
       };
     });
@@ -239,6 +253,47 @@ export default function App() {
     });
   }
 
+  function openBackup() {
+    setScreen({ kind: "backup-restore" });
+  }
+
+  function handleImport(imported: ProgressByLang) {
+    setProgressByLang((prev) => {
+      const next: ProgressByLang = { ...prev };
+      for (const [code, p] of Object.entries(imported)) {
+        const pack = getLanguage(code);
+        if (!pack) continue;
+        const chapters = allChaptersInPack(pack);
+        const allIds = new Set(chapters.flatMap((c) => c.words.map((w) => w.id)));
+        // Keep only word states whose IDs still exist in our deck.
+        const wordStates: WordStates = {};
+        for (const [id, state] of Object.entries(p.wordStates)) {
+          if (allIds.has(id)) wordStates[id] = state;
+        }
+        next[code] = {
+          wordStates,
+          currentChapter: Math.max(
+            1,
+            Math.min(
+              p.currentChapter,
+              Math.max(1, chapters.length),
+            ),
+          ),
+        };
+      }
+      // Re-hydrate any codes that weren't in the import to defaults.
+      for (const pack of LANGUAGES) {
+        if (pack.available && !next[pack.code]) {
+          next[pack.code] = loadProgress(
+            allChaptersInPack(pack),
+            pack.code,
+          );
+        }
+      }
+      return next;
+    });
+  }
+
   function startSession() {
     if (!activePack || !activeProgress || !activeExercise || !activeChapter)
       return;
@@ -257,10 +312,11 @@ export default function App() {
       session,
       correct: 0,
       total: 0,
+      missedWordIds: [],
     });
   }
 
-  function startReview() {
+  function startReview(priorityIds: WordId[] = []) {
     if (!activePack || !activeProgress || !activeExercise || !activeChapter)
       return;
     const chaptersUpTo = activeExercise.chapters.filter(
@@ -270,6 +326,7 @@ export default function App() {
       chaptersUpTo,
       activeProgress.wordStates,
       activeChapter.number,
+      priorityIds,
     );
     setScreen({
       kind: "session",
@@ -278,6 +335,7 @@ export default function App() {
       session,
       correct: 0,
       total: 0,
+      missedWordIds: [],
     });
   }
 
@@ -300,6 +358,7 @@ export default function App() {
         ...s,
         correct: s.correct + correctIds.length,
         total: s.total + correctIds.length + wrongIds.length,
+        missedWordIds: [...s.missedWordIds, ...wrongIds],
       };
     });
   }
@@ -310,14 +369,24 @@ export default function App() {
       const sessionKind = s.session.kind;
       const chapterNum = s.session.chapterNumber;
 
+      const ratio = s.total > 0 ? s.correct / s.total : 0;
+      const reviewPassed =
+        sessionKind === "review" ? ratio >= REVIEW_PASS_RATIO : undefined;
+
       let unlockedChapter: number | undefined;
-      if (sessionKind === "review") {
+      if (sessionKind === "review" && reviewPassed) {
         const pack = getLanguage(s.code);
         const exercise = pack ? getExercise(pack, s.exercise) : null;
         if (exercise?.chapters.some((c) => c.number === chapterNum + 1)) {
           unlockedChapter = chapterNum + 1;
         }
       }
+
+      // Deduplicate missed IDs — only matters on a failed review.
+      const missedWordIds =
+        sessionKind === "review" && reviewPassed === false
+          ? Array.from(new Set(s.missedWordIds))
+          : undefined;
 
       return {
         kind: "results",
@@ -327,38 +396,57 @@ export default function App() {
         chapterNumber: chapterNum,
         correct: s.correct,
         total: s.total,
+        reviewPassed,
         unlockedChapter,
+        missedWordIds,
       };
     });
   }
 
   function handleResultsPrimary() {
     if (screen.kind !== "results") return;
-    if (
-      screen.sessionKind === "review" &&
-      typeof screen.unlockedChapter === "number"
-    ) {
-      const code = screen.code;
-      const unlocked = screen.unlockedChapter;
-      setProgressByLang((prev) => {
-        const cur = prev[code];
-        if (!cur) return prev;
-        return { ...prev, [code]: { ...cur, currentChapter: unlocked } };
-      });
-      setScreen({
-        kind: "home",
-        code: screen.code,
-        exercise: screen.exercise,
-      });
-    } else if (screen.sessionKind === "review") {
-      setScreen({
-        kind: "home",
-        code: screen.code,
-        exercise: screen.exercise,
-      });
-    } else {
-      startSession();
+
+    if (screen.sessionKind === "review") {
+      if (screen.reviewPassed && typeof screen.unlockedChapter === "number") {
+        const code = screen.code;
+        const unlocked = screen.unlockedChapter;
+        setProgressByLang((prev) => {
+          const cur = prev[code];
+          if (!cur) return prev;
+          return { ...prev, [code]: { ...cur, currentChapter: unlocked } };
+        });
+        setScreen({ kind: "home", code, exercise: screen.exercise });
+      } else if (screen.reviewPassed) {
+        // Pass but nothing to unlock.
+        setScreen({
+          kind: "home",
+          code: screen.code,
+          exercise: screen.exercise,
+        });
+      } else {
+        // Failed review — retry, seeded with the words that were missed.
+        startReview(screen.missedWordIds ?? []);
+      }
+      return;
     }
+
+    // Normal session finished. If it just pushed the chapter over 80% and
+    // there's a next chapter, route into the review.
+    if (activeExercise && activeProgress) {
+      const chapter = activeExercise.chapters.find(
+        (c) => c.number === screen.chapterNumber,
+      );
+      const complete =
+        chapter && isChapterComplete(chapter, activeProgress.wordStates);
+      const next =
+        chapter &&
+        activeExercise.chapters.find((c) => c.number === chapter.number + 1);
+      if (complete && next) {
+        startReview();
+        return;
+      }
+    }
+    startSession();
   }
 
   function handleReset() {
@@ -374,6 +462,15 @@ export default function App() {
     }));
   }
 
+  const showChapterLayout =
+    (screen.kind === "home" ||
+      screen.kind === "session" ||
+      screen.kind === "results") &&
+    activePack &&
+    activeProgress &&
+    activeExercise &&
+    activeChapter;
+
   return (
     <div className="min-h-dvh flex flex-col max-w-md mx-auto bg-paper sm:my-6 sm:border-2 sm:border-ink sm:shadow-[6px_6px_0_0_var(--color-ink)] overflow-hidden">
       {screen.kind === "picker" && (
@@ -382,6 +479,15 @@ export default function App() {
           totalMastered={pickerStats.totalMasteredAll}
           totalWords={pickerStats.totalWords}
           onPick={selectLang}
+          onOpenBackup={openBackup}
+        />
+      )}
+
+      {screen.kind === "backup-restore" && (
+        <BackupRestore
+          progressByLang={progressByLang}
+          onBack={goPicker}
+          onImport={handleImport}
         />
       )}
 
@@ -409,14 +515,13 @@ export default function App() {
           />
         )}
 
-      {(screen.kind === "home" ||
-        screen.kind === "session" ||
-        screen.kind === "results") &&
-        activePack &&
-        activeProgress &&
-        activeExercise &&
-        activeChapter && (
-          <>
+      {showChapterLayout && activeChapter && activePack && activeProgress && activeExercise && (
+        <div className="flex flex-1 min-h-0">
+          <VerticalMasteryBar
+            mastered={activeChapterMastered}
+            total={activeChapter.words.length}
+          />
+          <div className="flex-1 flex flex-col overflow-hidden">
             <header className="px-5 pt-5 pb-4 border-b-2 border-ink bg-cream">
               <div className="flex items-center justify-between mb-3">
                 <button
@@ -442,10 +547,10 @@ export default function App() {
                   </span>
                 )}
               </div>
-              <MasteryBar
-                mastered={activeChapterMastered}
-                total={activeChapter.words.length}
-              />
+              <div className="text-[10px] font-bold tracking-[0.2em] text-ink-soft uppercase mb-1">
+                Overall · {overallMastered} / {overallTotal}
+              </div>
+              <MasteryBar mastered={overallMastered} total={overallTotal} />
               {screen.kind === "home" && (
                 <button
                   onClick={openStampBook}
@@ -471,10 +576,10 @@ export default function App() {
                         unlock Ch {nextChapter.number}
                       </div>
                       <div className="text-ink-soft tracking-wider mb-10 text-sm">
-                        10 words from Chapters 1–{activeChapter.number}
+                        10 words from Chapters 1–{activeChapter.number} · pass 80%
                       </div>
                       <button
-                        onClick={startReview}
+                        onClick={() => startReview()}
                         className="w-full max-w-sm py-4 border-2 border-ink bg-accent text-paper font-bold tracking-[0.2em] uppercase shadow-[3px_3px_0_0_var(--color-ink)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-all"
                       >
                         Start review
@@ -515,7 +620,7 @@ export default function App() {
                 <>
                   {screen.session.kind === "review" && (
                     <div className="px-5 pt-3 pb-1 text-center text-[10px] font-bold tracking-[0.25em] text-accent uppercase">
-                      Review · Ch 1–{screen.session.chapterNumber}
+                      Review · Ch 1–{screen.session.chapterNumber} · pass 80%
                     </div>
                   )}
                   <SessionRunner
@@ -545,6 +650,14 @@ export default function App() {
                     screen.sessionKind === "normal" &&
                     resultsComplete &&
                     !!resultsNext;
+
+                  // Resolve missed IDs to full Word objects for display.
+                  const wordsById = new Map<WordId, Word>();
+                  for (const w of playableWords) wordsById.set(w.id, w);
+                  const missedWords: Word[] = (screen.missedWordIds ?? [])
+                    .map((id) => wordsById.get(id))
+                    .filter((w): w is Word => !!w);
+
                   return (
                     <Results
                       correct={screen.correct}
@@ -556,17 +669,21 @@ export default function App() {
                       )}
                       chapterTotal={resultsChapter.words.length}
                       sessionKind={screen.sessionKind}
+                      reviewPassed={screen.reviewPassed}
                       unlockedChapter={screen.unlockedChapter}
                       reviewReady={reviewReady}
                       nextChapterNumber={resultsNext?.number}
+                      missedWords={missedWords}
+                      speechLang={activePack.speech_lang}
                       onPrimary={handleResultsPrimary}
                       onHome={goPicker}
                     />
                   );
                 })()}
             </main>
-          </>
-        )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

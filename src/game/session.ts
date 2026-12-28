@@ -130,21 +130,29 @@ export function composeSession(
 /**
  * A review session, drawn from all chapters up to and including the one
  * just completed. Prefers mastered words (so they stay sharp).
+ *
+ * If `priorityIds` is supplied (e.g. words missed in a failed review), those
+ * words are seeded first so the retry starts with exactly what was missed.
  */
 export function composeReviewSession(
   chaptersUpToCompleted: Chapter[],
   states: WordStates,
   completedChapterNumber: number,
+  priorityIds: WordId[] = [],
 ): Session {
   const pool = chaptersUpToCompleted.flatMap((c) => c.words);
+  const priorityWords = priorityIds
+    .map((id) => pool.find((w) => w.id === id))
+    .filter((w): w is Word => !!w);
   const mastered = pool.filter((w) => states[w.id]?.status === "mastered");
   const learning = pool.filter((w) => states[w.id]?.status === "learning");
 
   const used = new Set<WordId>();
   const slots: SessionSlot[] = [];
 
-  // Matching — prefer mastered, backfill with learning, then any
+  // Matching — seed with priority (missed) words first, then prefer mastered.
   const matching: Word[] = [];
+  takeInto(matching, 4, priorityWords, used);
   takeInto(matching, 4, mastered, used);
   takeInto(matching, 4, learning, used);
   takeInto(matching, 4, pool, used);
@@ -157,8 +165,9 @@ export function composeReviewSession(
     });
   }
 
-  // MCQ × 5
+  // MCQ × 5 — priority words first, then mastered-preferred
   const mcq: Word[] = [];
+  takeInto(mcq, 5, priorityWords, used);
   takeInto(mcq, 5, mastered, used);
   takeInto(mcq, 5, learning, used);
   takeInto(mcq, 5, pool, used);
@@ -173,6 +182,7 @@ export function composeReviewSession(
 
   // Reverse-type × 1
   const reverse: Word[] = [];
+  takeInto(reverse, 1, priorityWords, used);
   takeInto(reverse, 1, mastered, used);
   takeInto(reverse, 1, learning, used);
   takeInto(reverse, 1, pool, used);
