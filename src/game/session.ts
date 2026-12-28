@@ -199,8 +199,11 @@ export function buildOptions(
   allWords: Word[],
   count: number,
 ): Word[] {
+  // Filter by id AND by target string so that homograph pairs (skin/leather in
+  // Arabic, गर्मी summer/heat in Hindi, etc.) never appear as options in the
+  // same question.
   const distractors = pick(
-    allWords.filter((w) => w.id !== target.id),
+    allWords.filter((w) => w.id !== target.id && w.target !== target.target),
     count - 1,
   );
   return shuffle([target, ...distractors]);
