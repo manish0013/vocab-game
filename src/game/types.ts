@@ -3,6 +3,8 @@ export type LangCode = string;
 
 export type ExerciseType = "vocabulary" | "grammar" | "reading";
 
+export type DifficultyMode = "simple" | "hardcore";
+
 export interface Word {
   id: WordId;
   en: string;

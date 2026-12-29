@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type {
   Chapter,
+  DifficultyMode,
   Exercise,
   ExerciseType,
   LangCode,
@@ -11,6 +12,7 @@ import type {
   WordId,
   WordStates,
 } from "./game/types";
+import { loadMode, saveMode } from "./game/mode";
 import { LANGUAGES, ALL_EXERCISES, getLanguage } from "./data/languages";
 import {
   loadProgress,
@@ -86,10 +88,34 @@ function initialProgress(): ProgressByLang {
   return out;
 }
 
+function initialModes(): Record<LangCode, DifficultyMode> {
+  const out: Record<LangCode, DifficultyMode> = {};
+  for (const pack of LANGUAGES) {
+    if (pack.available) out[pack.code] = loadMode(pack.code);
+  }
+  return out;
+}
+
 export default function App() {
   const [progressByLang, setProgressByLang] =
     useState<ProgressByLang>(initialProgress);
+  const [modeByLang, setModeByLang] =
+    useState<Record<LangCode, DifficultyMode>>(initialModes);
   const [screen, setScreen] = useState<Screen>({ kind: "picker" });
+
+  const activeMode: DifficultyMode =
+    activePackCode(screen) && modeByLang[activePackCode(screen) as string]
+      ? modeByLang[activePackCode(screen) as string]
+      : "simple";
+
+  function toggleMode() {
+    if (!activePack) return;
+    const code = activePack.code;
+    const next: DifficultyMode =
+      (modeByLang[code] ?? "simple") === "simple" ? "hardcore" : "simple";
+    setModeByLang((prev) => ({ ...prev, [code]: next }));
+    saveMode(code, next);
+  }
 
   useEffect(() => {
     primeVoices();
@@ -101,12 +127,18 @@ export default function App() {
     }
   }, [progressByLang]);
 
-  const activePack: LanguagePack | null =
-    screen.kind !== "picker" &&
-    screen.kind !== "backup-restore" &&
-    "code" in screen
-      ? (getLanguage(screen.code) ?? null)
-      : null;
+  const activePack: LanguagePack | null = getActivePack(screen);
+  // after-the-fact derived values use activePack below
+
+  function getActivePack(s: Screen): LanguagePack | null {
+    if (s.kind === "picker" || s.kind === "backup-restore") return null;
+    return getLanguage(s.code) ?? null;
+  }
+
+  function activePackCode(s: Screen): string | null {
+    if (s.kind === "picker" || s.kind === "backup-restore") return null;
+    return s.code;
+  }
   const activeProgress = activePack ? progressByLang[activePack.code] : null;
 
   const activeExercise: Exercise | null =
@@ -552,13 +584,26 @@ export default function App() {
               </div>
               <MasteryBar mastered={overallMastered} total={overallTotal} />
               {screen.kind === "home" && (
-                <button
-                  onClick={openStampBook}
-                  className="mt-3 w-full text-[10px] font-bold text-ink-soft tracking-[0.2em] uppercase hover:text-accent flex items-center justify-center gap-1.5"
-                >
-                  <span>📖 Stamp book</span>
-                  <span className="text-ink-faint">→</span>
-                </button>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <button
+                    onClick={openStampBook}
+                    className="text-[10px] font-bold text-ink-soft tracking-[0.2em] uppercase hover:text-accent flex items-center gap-1.5"
+                  >
+                    <span>📖 Stamp book</span>
+                    <span className="text-ink-faint">→</span>
+                  </button>
+                  <button
+                    onClick={toggleMode}
+                    className="text-[10px] font-bold tracking-[0.2em] uppercase hover:text-accent flex items-center gap-1 border border-ink px-2 py-1"
+                    title="Switch between simple (type English) and hardcore (type Arabic/Hindi)"
+                  >
+                    <span className="text-ink-soft">Mode:</span>
+                    <span className="text-ink">
+                      {activeMode === "hardcore" ? "Hardcore" : "Simple"}
+                    </span>
+                    <span className="text-ink-faint">⇄</span>
+                  </button>
+                </div>
               )}
             </header>
 
@@ -627,6 +672,9 @@ export default function App() {
                     session={screen.session}
                     words={playableWords}
                     speechLang={activePack.speech_lang}
+                    langCode={activePack.code}
+                    direction={activePack.direction ?? "ltr"}
+                    mode={activeMode}
                     onSlotAnswered={handleSlotAnswered}
                     onSessionComplete={handleSessionComplete}
                   />

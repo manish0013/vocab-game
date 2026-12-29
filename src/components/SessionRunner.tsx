@@ -1,13 +1,17 @@
 import { useMemo, useState } from "react";
-import type { Session, Word, WordId } from "../game/types";
+import type { DifficultyMode, Session, Word, WordId } from "../game/types";
 import { MCQ } from "./MCQ";
 import { Matching } from "./Matching";
 import { ReverseType } from "./ReverseType";
+import { ActiveType } from "./ActiveType";
 
 interface Props {
   session: Session;
   words: Word[];
   speechLang: string;
+  langCode: string;
+  direction: "ltr" | "rtl";
+  mode: DifficultyMode;
   onSlotAnswered: (correctIds: WordId[], wrongIds: WordId[]) => void;
   onSessionComplete: () => void;
 }
@@ -16,6 +20,9 @@ export function SessionRunner({
   session,
   words,
   speechLang,
+  langCode,
+  direction,
+  mode,
   onSlotAnswered,
   onSessionComplete,
 }: Props) {
@@ -69,6 +76,20 @@ export function SessionRunner({
   if (!target) return null;
 
   if (slot.mode === "reverse_type") {
+    // In Simple mode, reverse-type is the original "see target, type English".
+    // In Hardcore, it flips to "see English, type target" via ActiveType.
+    if (mode === "hardcore") {
+      return (
+        <ActiveType
+          key={`slot-${index}`}
+          target={target}
+          speechLang={speechLang}
+          langCode={langCode}
+          direction={direction}
+          onComplete={handleMcqComplete}
+        />
+      );
+    }
     return (
       <ReverseType
         key={`slot-${index}`}
