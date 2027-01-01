@@ -68,6 +68,9 @@ export function parseBackup(raw: string): ParsedBackup | ParseError {
     out[code] = {
       wordStates: wordStates as LangProgress["wordStates"],
       currentChapter,
+      sessionCounter:
+        typeof entry.sessionCounter === "number" ? entry.sessionCounter : 0,
+      points: typeof entry.points === "number" ? entry.points : 0,
     };
   }
   return {

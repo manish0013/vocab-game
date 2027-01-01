@@ -311,6 +311,15 @@ export default function App() {
               Math.max(1, chapters.length),
             ),
           ),
+          sessionCounter:
+            typeof (p as { sessionCounter?: unknown }).sessionCounter ===
+            "number"
+              ? (p as { sessionCounter: number }).sessionCounter
+              : 0,
+          points:
+            typeof (p as { points?: unknown }).points === "number"
+              ? (p as { points: number }).points
+              : 0,
         };
       }
       // Re-hydrate any codes that weren't in the import to defaults.
@@ -337,6 +346,15 @@ export default function App() {
       prior,
       activeProgress.wordStates,
     );
+    const code = activePack.code;
+    setProgressByLang((prev) => {
+      const cur = prev[code];
+      if (!cur) return prev;
+      return {
+        ...prev,
+        [code]: { ...cur, sessionCounter: cur.sessionCounter + 1 },
+      };
+    });
     setScreen({
       kind: "session",
       code: activePack.code,
@@ -360,6 +378,15 @@ export default function App() {
       activeChapter.number,
       priorityIds,
     );
+    const code = activePack.code;
+    setProgressByLang((prev) => {
+      const cur = prev[code];
+      if (!cur) return prev;
+      return {
+        ...prev,
+        [code]: { ...cur, sessionCounter: cur.sessionCounter + 1 },
+      };
+    });
     setScreen({
       kind: "session",
       code: activePack.code,
@@ -371,7 +398,11 @@ export default function App() {
     });
   }
 
-  function handleSlotAnswered(correctIds: WordId[], wrongIds: WordId[]) {
+  function handleSlotAnswered(
+    correctIds: WordId[],
+    wrongIds: WordId[],
+    typedInTarget: boolean,
+  ) {
     if (!activePack) return;
     const code = activePack.code;
     setProgressByLang((prev) => {
@@ -379,9 +410,19 @@ export default function App() {
       if (!cur) return prev;
       const nextStates: WordStates = { ...cur.wordStates };
       for (const id of correctIds)
-        nextStates[id] = applyAnswer(cur.wordStates[id], true);
+        nextStates[id] = applyAnswer(
+          cur.wordStates[id],
+          true,
+          cur.sessionCounter,
+          typedInTarget,
+        );
       for (const id of wrongIds)
-        nextStates[id] = applyAnswer(cur.wordStates[id], false);
+        nextStates[id] = applyAnswer(
+          cur.wordStates[id],
+          false,
+          cur.sessionCounter,
+          typedInTarget,
+        );
       return { ...prev, [code]: { ...cur, wordStates: nextStates } };
     });
     setScreen((s) => {

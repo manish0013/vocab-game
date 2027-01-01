@@ -12,7 +12,11 @@ interface Props {
   langCode: string;
   direction: "ltr" | "rtl";
   mode: DifficultyMode;
-  onSlotAnswered: (correctIds: WordId[], wrongIds: WordId[]) => void;
+  onSlotAnswered: (
+    correctIds: WordId[],
+    wrongIds: WordId[],
+    typedInTarget: boolean,
+  ) => void;
   onSessionComplete: () => void;
 }
 
@@ -46,13 +50,27 @@ export function SessionRunner({
 
   function handleMcqComplete(correct: boolean) {
     const id = slot.wordIds[0];
-    onSlotAnswered(correct ? [id] : [], correct ? [] : [id]);
+    onSlotAnswered(correct ? [id] : [], correct ? [] : [id], false);
     advance();
   }
 
   function handleMatchingComplete(correctIds: WordId[]) {
     const wrongIds = slot.wordIds.filter((id) => !correctIds.includes(id));
-    onSlotAnswered(correctIds, wrongIds);
+    onSlotAnswered(correctIds, wrongIds, false);
+    advance();
+  }
+
+  function handleReverseTypeComplete(correct: boolean) {
+    // Simple mode reverse_type = typing English, not target.
+    const id = slot.wordIds[0];
+    onSlotAnswered(correct ? [id] : [], correct ? [] : [id], false);
+    advance();
+  }
+
+  function handleActiveTypeComplete(correct: boolean) {
+    // Hardcore active-type = user produced target-language script.
+    const id = slot.wordIds[0];
+    onSlotAnswered(correct ? [id] : [], correct ? [] : [id], true);
     advance();
   }
 
@@ -86,7 +104,7 @@ export function SessionRunner({
           speechLang={speechLang}
           langCode={langCode}
           direction={direction}
-          onComplete={handleMcqComplete}
+          onComplete={handleActiveTypeComplete}
         />
       );
     }
@@ -95,7 +113,7 @@ export function SessionRunner({
         key={`slot-${index}`}
         target={target}
         speechLang={speechLang}
-        onComplete={handleMcqComplete}
+        onComplete={handleReverseTypeComplete}
       />
     );
   }
