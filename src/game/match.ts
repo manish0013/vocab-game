@@ -61,10 +61,41 @@ function toleranceFor(length: number): number {
   return 2;
 }
 
-export function matchesEnglish(input: string, expected: string): boolean {
+export interface EnglishMatchOptions {
+  /**
+   * When English is the *studied* language (e.g. hi→en combination), the
+   * matcher is strict: no typo tolerance, exact match required (after
+   * normalize). English is the target of study, not a reference hint.
+   * Default: false (English is the reference language).
+   */
+  strict?: boolean;
+  /** Optional extra accepted answers (aliases, synonyms, spelling variants). */
+  aliases?: string[];
+}
+
+export function matchesEnglish(
+  input: string,
+  expected: string,
+  options: EnglishMatchOptions = {},
+): boolean {
+  const strict = options.strict === true;
+  const aliases = options.aliases ?? [];
+
+  for (const alias of aliases) {
+    if (matchesEnglishAgainst(input, alias, strict)) return true;
+  }
+  return matchesEnglishAgainst(input, expected, strict);
+}
+
+function matchesEnglishAgainst(
+  input: string,
+  expected: string,
+  strict: boolean,
+): boolean {
   const i = normalize(input);
   const e = normalize(expected);
   if (i === e) return true;
+  if (strict) return false;
 
   const distance = damerauLevenshtein(i, e);
   if (distance > toleranceFor(e.length)) return false;

@@ -18,7 +18,9 @@ export function ReverseType({ target, speechLang, onComplete }: Props) {
   function submit() {
     if (answered) return;
     if (input.trim().length === 0) return;
-    const ok = matchesEnglish(input, target.en);
+    const ok = matchesEnglish(input, target.en, {
+      aliases: target.accepted_aliases,
+    });
     setIsCorrect(ok);
     setAnswered(true);
     speak(target.target, speechLang, target.romanized);

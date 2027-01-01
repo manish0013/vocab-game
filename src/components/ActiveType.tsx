@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Word } from "../game/types";
+import type { DifficultyMode, Word } from "../game/types";
 import { matchesArabic } from "../game/match-ar";
 import { matchesHindi } from "../game/match-hi";
 import { speak } from "../game/audio";
@@ -14,6 +14,7 @@ interface Props {
   speechLang: string;
   langCode: string;
   direction: "ltr" | "rtl";
+  mode: DifficultyMode;
   onComplete: (correct: boolean) => void;
 }
 
@@ -22,6 +23,7 @@ export function ActiveType({
   speechLang,
   langCode,
   direction,
+  mode,
   onComplete,
 }: Props) {
   const [input, setInput] = useState("");
@@ -34,7 +36,7 @@ export function ActiveType({
   function submit() {
     if (answered) return;
     if (input.trim().length === 0) return;
-    const ok = matcher(input, target.target);
+    const ok = matcher(input, target.target, mode, target.accepted_aliases);
     setIsCorrect(ok);
     setAnswered(true);
     speak(target.target, speechLang, target.romanized);

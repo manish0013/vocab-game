@@ -104,6 +104,7 @@ export function SessionRunner({
           speechLang={speechLang}
           langCode={langCode}
           direction={direction}
+          mode={mode}
           onComplete={handleActiveTypeComplete}
         />
       );

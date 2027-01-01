@@ -1,19 +1,32 @@
 /**
- * Hindi answer matching for the English → Hindi typing slot.
+ * Hindi answer matching.
  *
- * Simpler than Arabic: Devanagari doesn't have a separable vocalization layer
- * the way Arabic does. We compare the strings after trimming + normalizing
- * nukta variations (some words use composed vs decomposed forms).
+ *   Simple / Normal:
+ *     - Trim + NFC-normalize.
+ *     - Damerau-Levenshtein with length-based typo caps (same as English/Arabic).
+ *     - Real-word guard: if the input is within tolerance AND is itself a
+ *       different valid Hindi word (per the bundled Hindi dictionary), reject.
+ *       This catches the कम/काम problem — one-letter swap but different meaning.
  *
- * Tolerance uses the same length-based cap (0/1/2 typos). Damerau-Levenshtein
- * on code points — adjacent swap = 1 edit.
+ *   Hardcore:
+ *     - Exact match after trim + NFC (no typo tolerance).
  *
- * Note: we don't yet guard against typos that form a different real Hindi word
- * (कम / काम etc.). That requires a Hindi dictionary; defer to a later stage.
+ * Devanagari doesn't have a separable vocalization layer like Arabic, so we
+ * compare directly on code points. Matras (vowel signs) and nuktas are part
+ * of the identity.
  */
+
+import type { DifficultyMode } from "./types";
+import dict from "../data/hindi-dict.json";
+
+const HINDI_DICT = new Set<string>(dict as string[]);
 
 function normalize(s: string): string {
   return s.trim().normalize("NFC");
+}
+
+function isRealHindiWord(s: string): boolean {
+  return HINDI_DICT.has(normalize(s));
 }
 
 function damerauLevenshtein(a: string, b: string): number {
@@ -34,12 +47,7 @@ function damerauLevenshtein(a: string, b: string): number {
         dp[i][j - 1] + 1,
         dp[i - 1][j - 1] + cost,
       );
-      if (
-        i > 1 &&
-        j > 1 &&
-        a[i - 1] === b[j - 2] &&
-        a[i - 2] === b[j - 1]
-      ) {
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
       }
     }
@@ -53,9 +61,34 @@ function toleranceFor(length: number): number {
   return 2;
 }
 
-export function matchesHindi(input: string, expected: string): boolean {
+export function matchesHindi(
+  input: string,
+  expected: string,
+  mode: DifficultyMode = "simple",
+  aliases: string[] = [],
+): boolean {
+  for (const alias of aliases) {
+    if (matchesHindiAgainst(input, alias, mode)) return true;
+  }
+  return matchesHindiAgainst(input, expected, mode);
+}
+
+function matchesHindiAgainst(
+  input: string,
+  expected: string,
+  mode: DifficultyMode,
+): boolean {
   const i = normalize(input);
   const e = normalize(expected);
   if (i === e) return true;
-  return damerauLevenshtein(i, e) <= toleranceFor(e.length);
+  if (mode === "hardcore") return false;
+
+  const distance = damerauLevenshtein(i, e);
+  if (distance > toleranceFor(e.length)) return false;
+
+  // Real-word guard: the input is a plausible typo in edit-distance terms,
+  // but if it's itself a real Hindi word, it's probably a confusion not a typo.
+  if (i !== e && isRealHindiWord(i)) return false;
+
+  return true;
 }

@@ -1,25 +1,66 @@
 /**
- * Arabic answer matching for the English → Arabic typing slot (Hardcore mode).
+ * Arabic answer matching.
  *
- * Normal-mode validation per spec section 3.2:
- *  - Strip all diacritics (ḥarakāt) from both the input and the expected form;
- *    compare letters only. User is free to include, omit, or get vocalization
- *    wrong without penalty.
- *  - Letter distinctions are preserved: alif variants (أ/ا/إ) are different;
- *    tāʾ marbūṭa (ة) is different from hāʾ (ه); yāʾ (ي) is different from
- *    alif maqṣūra (ى); hamza variants on wāw / yāʾ / alif are kept.
- *  - Within length-based typo caps (same thresholds as English), Damerau-
- *    Levenshtein distance counts an adjacent-letter swap as a single mistake.
+ * Two modes, selected by the `mode` arg.
  *
- * Hardcore-mode validation (full vocalization) is deferred to a later stage.
+ *   Simple / Normal (spec §3.2):
+ *     - Strip diacritics from both sides. Compare letters only.
+ *     - Letter distinctions are HARD: ة ↔ ه, أ/إ ↔ ا, ى ↔ ي are never treated
+ *       as equivalent, even within the typo-tolerance window. If stripped
+ *       strings match after collapsing those pairs but don't match before
+ *       collapsing, the answer is rejected on principle.
+ *     - Otherwise use Damerau-Levenshtein with length-based typo caps
+ *       (same 0/1/2 schedule as English).
+ *
+ *   Hardcore (spec §3.3, tightened v0.3):
+ *     - Letters AND full vocalization must match exactly.
+ *     - Final sukūn is optional — the one equivalence we accept. Other
+ *       equivalences (sukūn on long vowels, tanwīn placement, hamzat al-waṣl)
+ *       are not implemented yet.
+ *     - We never expect ḍammatayn (ـٌ) on nouns — our deck deliberately omits
+ *       it per decision A1. A user typing it won't be penalized (stripped as
+ *       noise); omitting it is expected.
  */
 
-// Arabic combining marks / tatweel: fatha, kasra, damma, sukun, shadda, tanwin
-// variants, superscript alif, tatweel kashida.
-const DIACRITICS = /[ً-ٰٟـ]/g;
+import type { DifficultyMode } from "./types";
+
+// Arabic combining marks / tatweel: fatha, kasra, damma, sukun, shadda,
+// tanwin variants, superscript alif, tatweel kashida. Covers U+064B..U+0652,
+// U+0653..U+065F, U+0670 (superscript alif), U+0640 (tatweel).
+const DIACRITICS = /[ً-ْٓ-ٰٟـ]/g;
+
+// Hard-distinction pairs: collapsing these changes meaning. Used to detect
+// swaps that look like typos but are actually wrong letters.
+const HARD_COLLAPSE_MAP: Record<string, string> = {
+  "ة": "ه",
+  "أ": "ا",
+  "إ": "ا",
+  "ى": "ي",
+};
+
+// Final ḍammatayn on nouns — we don't expect it, so strip it from user input
+// in both modes.
+const DAMMATAYN = /ٌ/g;
 
 function stripDiacritics(s: string): string {
-  return s.normalize("NFC").replace(DIACRITICS, "").trim();
+  return s.normalize("NFC").replace(DAMMATAYN, "").replace(DIACRITICS, "").trim();
+}
+
+function hardCollapse(s: string): string {
+  let out = "";
+  for (const ch of s) {
+    out += HARD_COLLAPSE_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+function stripTrailingSukun(s: string): string {
+  return s.replace(/ْ$/, "");
+}
+
+/** Hardcore normalization: keep diacritics but accept an omitted final sukūn. */
+function hardcoreNormalize(s: string): string {
+  return stripTrailingSukun(s.normalize("NFC").replace(DAMMATAYN, "").trim());
 }
 
 function damerauLevenshtein(a: string, b: string): number {
@@ -40,12 +81,7 @@ function damerauLevenshtein(a: string, b: string): number {
         dp[i][j - 1] + 1,
         dp[i - 1][j - 1] + cost,
       );
-      if (
-        i > 1 &&
-        j > 1 &&
-        a[i - 1] === b[j - 2] &&
-        a[i - 2] === b[j - 1]
-      ) {
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
       }
     }
@@ -59,10 +95,45 @@ function toleranceFor(length: number): number {
   return 2;
 }
 
-export function matchesArabic(input: string, expected: string): boolean {
+/**
+ * @param input   what the user typed
+ * @param expected  the reference target (vocalized Arabic from the deck)
+ * @param mode    "simple" = diacritic-tolerant, "hardcore" = exact vocalization
+ * @param aliases optional extra accepted target strings (per-word overrides)
+ */
+export function matchesArabic(
+  input: string,
+  expected: string,
+  mode: DifficultyMode = "simple",
+  aliases: string[] = [],
+): boolean {
+  // accepted_aliases: any alias passing under the same mode counts.
+  for (const alias of aliases) {
+    if (matchesArabicAgainst(input, alias, mode)) return true;
+  }
+  return matchesArabicAgainst(input, expected, mode);
+}
+
+function matchesArabicAgainst(
+  input: string,
+  expected: string,
+  mode: DifficultyMode,
+): boolean {
+  if (mode === "hardcore") {
+    const i = hardcoreNormalize(input);
+    const e = hardcoreNormalize(expected);
+    return i === e;
+  }
+
+  // simple mode
   const i = stripDiacritics(input);
   const e = stripDiacritics(expected);
   if (i === e) return true;
+
+  // If the only differences are hard-distinction letters (ة↔ه etc.), the spec
+  // says those are mistakes — never tolerate them as typos.
+  if (hardCollapse(i) === hardCollapse(e)) return false;
+
   return damerauLevenshtein(i, e) <= toleranceFor(e.length);
 }
 
