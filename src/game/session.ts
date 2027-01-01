@@ -1,11 +1,12 @@
 import type {
+  Chapter,
+  Session,
+  SessionSlot,
   Word,
   WordId,
   WordStates,
-  Session,
-  SessionSlot,
-  Chapter,
 } from "./types";
+import { isFullyMastered } from "./state";
 
 function shuffle<T>(arr: T[]): T[] {
   const a = arr.slice();
@@ -35,38 +36,79 @@ function takeInto(
   }
 }
 
+/** Words whose dueAtSession has arrived or passed, sorted oldest-due first. */
+function dueWords(
+  pool: Word[],
+  states: WordStates,
+  currentSession: number,
+): Word[] {
+  return pool
+    .filter((w) => {
+      const s = states[w.id];
+      return s && s.dueAtSession !== null && s.dueAtSession <= currentSession;
+    })
+    .sort((a, b) => {
+      const da = states[a.id]?.dueAtSession ?? 0;
+      const db = states[b.id]?.dueAtSession ?? 0;
+      return da - db;
+    });
+}
+
 /**
- * A normal session, scoped to a single chapter. Words from prior chapters
- * can backfill if the current chapter can't fill a slot.
+ * A normal session, scoped to a single chapter. v0.3 behavior:
+ *
+ *   1. Fully-mastered words (spec's "mastered": survived 35-session rung +
+ *      typed correct) are excluded from regular sessions entirely — they only
+ *      surface at scheduled reviews and in cumulative-chapter reviews (B4).
+ *   2. Due words (spaced-rep ladder says they're due now) get priority across
+ *      slots. Chapter/prior-chapter fills take over after due words are placed.
+ *   3. Matching still prefers truly-new words (the chapter's `new` pool).
  */
 export function composeSession(
   chapter: Chapter,
   priorChapters: Chapter[],
   states: WordStates,
+  currentSession: number = 0,
 ): Session {
   const chapterWords = chapter.words;
-  const inChapter = (status: "new" | "learning" | "mastered") =>
-    chapterWords.filter((w) => states[w.id]?.status === status);
+  const priorWords = priorChapters.flatMap((c) => c.words);
+  const allSoFar = [...chapterWords, ...priorWords];
 
-  const newInChapter = inChapter("new");
-  const learningInChapter = inChapter("learning");
-  const masteredInChapter = inChapter("mastered");
-  const priorLearning = priorChapters.flatMap((c) =>
-    c.words.filter((w) => states[w.id]?.status === "learning"),
-  );
-  const priorMastered = priorChapters.flatMap((c) =>
-    c.words.filter((w) => states[w.id]?.status === "mastered"),
-  );
+  // B4: exclude fully-mastered words from the regular pool (they live in
+  // scheduled reviews only). They can still surface via the due-queue though —
+  // surviving a 35-session rung keeps them sitting with dueAtSession = N + 35.
+  const regularPool = allSoFar.filter((w) => {
+    const s = states[w.id];
+    return !(s && isFullyMastered(s));
+  });
+
+  const byStatus = (pool: Word[], status: "new" | "learning" | "mastered") =>
+    pool.filter((w) => states[w.id]?.status === status);
+
+  const due = dueWords(allSoFar, states, currentSession);
+  const newInChapter = byStatus(chapterWords, "new");
+  const learningInChapter = byStatus(chapterWords, "learning");
+  const masteredInChapter = byStatus(chapterWords, "mastered").filter((w) => {
+    const s = states[w.id];
+    return !(s && isFullyMastered(s));
+  });
+  const priorLearning = byStatus(priorWords, "learning");
+  const priorMastered = byStatus(priorWords, "mastered").filter((w) => {
+    const s = states[w.id];
+    return !(s && isFullyMastered(s));
+  });
 
   const used = new Set<WordId>();
   const slots: SessionSlot[] = [];
 
-  // Matching — 4 new words (prefer chapter, then prior-chapter learning, then any)
+  // Matching — 4 words. Prefer new (introduces), then due overflow, then any
+  // learning backfill.
   const matching: Word[] = [];
   takeInto(matching, 4, newInChapter, used);
+  takeInto(matching, 4, due, used);
   takeInto(matching, 4, learningInChapter, used);
   takeInto(matching, 4, priorLearning, used);
-  takeInto(matching, 4, chapterWords, used);
+  takeInto(matching, 4, regularPool, used);
   if (matching.length === 4) {
     slots.push({
       wordIds: matching.map((w) => w.id),
@@ -76,7 +118,8 @@ export function composeSession(
     });
   }
 
-  // MCQ × 5 — current-chapter learning, near-mastery first
+  // MCQ × 5 — due first (spaced-rep priority), then near-mastery in chapter,
+  // then fresh learning, then chapter new, then prior learning.
   const nearMastery = learningInChapter.filter(
     (w) => (states[w.id]?.streak ?? 0) >= 1,
   );
@@ -84,11 +127,12 @@ export function composeSession(
     (w) => (states[w.id]?.streak ?? 0) === 0,
   );
   const mcq: Word[] = [];
+  takeInto(mcq, 5, due, used);
   takeInto(mcq, 5, nearMastery, used);
   takeInto(mcq, 5, freshLearning, used);
   takeInto(mcq, 5, newInChapter, used);
   takeInto(mcq, 5, priorLearning, used);
-  takeInto(mcq, 5, chapterWords, used);
+  takeInto(mcq, 5, regularPool, used);
   for (const w of mcq) {
     slots.push({
       wordIds: [w.id],
@@ -98,17 +142,17 @@ export function composeSession(
     });
   }
 
-  // Reverse-type × 1 — target → English, typed. Prefer mastered (true review),
-  // then near-mastery learning, then any learning or chapter word.
+  // Reverse-type × 1 — due first, then mastered-in-chapter review, then any.
   const reverseNear = learningInChapter.filter(
     (w) => (states[w.id]?.streak ?? 0) >= 1,
   );
   const reverse: Word[] = [];
+  takeInto(reverse, 1, due, used);
   takeInto(reverse, 1, masteredInChapter, used);
   takeInto(reverse, 1, priorMastered, used);
   takeInto(reverse, 1, reverseNear, used);
   takeInto(reverse, 1, learningInChapter, used);
-  takeInto(reverse, 1, chapterWords, used);
+  takeInto(reverse, 1, regularPool, used);
   for (const w of reverse) {
     slots.push({
       wordIds: [w.id],
@@ -128,31 +172,38 @@ export function composeSession(
 }
 
 /**
- * A review session, drawn from all chapters up to and including the one
- * just completed. Prefers mastered words (so they stay sharp).
+ * A review session, drawn from all chapters up to and including the one just
+ * completed. Prefers mastered-status words (so they stay sharp).
  *
  * If `priorityIds` is supplied (e.g. words missed in a failed review), those
  * words are seeded first so the retry starts with exactly what was missed.
+ *
+ * The weighted composition per spec §13 (40% Achilles / 30% latest / 30% earlier)
+ * and the length scaling (15/20/25) arrive in a later v0.3 pass — this one keeps
+ * the current 10-word shape but respects priorityIds + due-queue.
  */
 export function composeReviewSession(
   chaptersUpToCompleted: Chapter[],
   states: WordStates,
   completedChapterNumber: number,
   priorityIds: WordId[] = [],
+  currentSession: number = 0,
 ): Session {
   const pool = chaptersUpToCompleted.flatMap((c) => c.words);
   const priorityWords = priorityIds
     .map((id) => pool.find((w) => w.id === id))
     .filter((w): w is Word => !!w);
+  const due = dueWords(pool, states, currentSession);
   const mastered = pool.filter((w) => states[w.id]?.status === "mastered");
   const learning = pool.filter((w) => states[w.id]?.status === "learning");
 
   const used = new Set<WordId>();
   const slots: SessionSlot[] = [];
 
-  // Matching — seed with priority (missed) words first, then prefer mastered.
+  // Matching — priority (missed-on-fail) > due > mastered > learning > any.
   const matching: Word[] = [];
   takeInto(matching, 4, priorityWords, used);
+  takeInto(matching, 4, due, used);
   takeInto(matching, 4, mastered, used);
   takeInto(matching, 4, learning, used);
   takeInto(matching, 4, pool, used);
@@ -165,9 +216,10 @@ export function composeReviewSession(
     });
   }
 
-  // MCQ × 5 — priority words first, then mastered-preferred
+  // MCQ × 5
   const mcq: Word[] = [];
   takeInto(mcq, 5, priorityWords, used);
+  takeInto(mcq, 5, due, used);
   takeInto(mcq, 5, mastered, used);
   takeInto(mcq, 5, learning, used);
   takeInto(mcq, 5, pool, used);
@@ -183,6 +235,7 @@ export function composeReviewSession(
   // Reverse-type × 1
   const reverse: Word[] = [];
   takeInto(reverse, 1, priorityWords, used);
+  takeInto(reverse, 1, due, used);
   takeInto(reverse, 1, mastered, used);
   takeInto(reverse, 1, learning, used);
   takeInto(reverse, 1, pool, used);

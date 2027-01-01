@@ -341,10 +341,14 @@ export default function App() {
     const prior = activeExercise.chapters.filter(
       (c) => c.number < activeChapter.number,
     );
+    // sessionCounter increments to N+1; the new session runs under that number
+    // so the due-queue / applyAnswer both use N+1.
+    const nextSessionNumber = activeProgress.sessionCounter + 1;
     const session = composeSession(
       activeChapter,
       prior,
       activeProgress.wordStates,
+      nextSessionNumber,
     );
     const code = activePack.code;
     setProgressByLang((prev) => {
@@ -352,7 +356,7 @@ export default function App() {
       if (!cur) return prev;
       return {
         ...prev,
-        [code]: { ...cur, sessionCounter: cur.sessionCounter + 1 },
+        [code]: { ...cur, sessionCounter: nextSessionNumber },
       };
     });
     setScreen({
@@ -372,11 +376,13 @@ export default function App() {
     const chaptersUpTo = activeExercise.chapters.filter(
       (c) => c.number <= activeChapter.number,
     );
+    const nextSessionNumber = activeProgress.sessionCounter + 1;
     const session = composeReviewSession(
       chaptersUpTo,
       activeProgress.wordStates,
       activeChapter.number,
       priorityIds,
+      nextSessionNumber,
     );
     const code = activePack.code;
     setProgressByLang((prev) => {
@@ -384,7 +390,7 @@ export default function App() {
       if (!cur) return prev;
       return {
         ...prev,
-        [code]: { ...cur, sessionCounter: cur.sessionCounter + 1 },
+        [code]: { ...cur, sessionCounter: nextSessionNumber },
       };
     });
     setScreen({
