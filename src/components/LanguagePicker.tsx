@@ -34,7 +34,7 @@ export function LanguagePicker({
             Vocab
           </span>
           <span className="text-[10px] text-ink-soft tracking-[0.2em] uppercase">
-            v0.2
+            v0.3
           </span>
         </div>
         <div className="text-[10px] font-bold tracking-[0.2em] text-ink-soft uppercase mb-1">
